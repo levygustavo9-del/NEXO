@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="NEXO — Importação de contratos PDF e gerenciamento de assinaturas eletrônicas para freelancers.">
+  <title>NEXO — Gestão de Contratos PDF e Assinaturas</title>
+
+  <!--
+    FONTE OPCIONAL (Inter)
+    Carregada do Google Fonts; caso não haja conexão, o CSS utiliza
+    automaticamente as fontes nativas do sistema (fallback).
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Folha de estilos principal do NEXO -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!--
+    ============================================================
+    ESTRUTURA PRINCIPAL DA APLICAÇÃO (.app-shell)
+    Desktop: CSS Grid com sidebar fixa à esquerda e conteúdo à direita.
+    ============================================================
+  -->
+  <div class="app-shell">
+
+    <!-- ========== CABEÇALHO MÓVEL (visível apenas <= 900px) ========== -->
+    <header class="mobile-header" aria-label="Barra superior móvel">
+      <button
+        type="button"
+        class="icon-btn"
+        id="btn-abrir-menu"
+        aria-label="Abrir menu de navegação"
+        aria-controls="sidebar"
+        aria-expanded="false"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      <a href="#visao-geral" class="brand brand--compact" data-page="visao-geral" aria-label="Ir para Visão geral do NEXO">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 17V7l12 10V7" />
+            <circle cx="6" cy="7" r="2" />
+            <circle cx="18" cy="17" r="2" />
+          </svg>
+        </span>
+        <span class="brand__name">NEXO</span>
+      </a>
+
+      <button
+        type="button"
+        class="btn btn--primary btn--sm"
+        data-action="novo-contrato"
+        aria-label="Importar novo contrato PDF"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span>Novo</span>
+      </button>
+    </header>
+
+    <!-- Fundo semitransparente atrás do menu lateral no celular -->
+    <div class="sidebar-overlay" id="sidebar-overlay" aria-hidden="true"></div>
+
+    <!-- ========== SIDEBAR DE NAVEGAÇÃO LATERAL ========== -->
+    <aside class="sidebar" id="sidebar" aria-label="Menu principal">
+      <div class="sidebar__header">
+        <a href="#visao-geral" class="brand" data-page="visao-geral">
+          <span class="brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 17V7l12 10V7" />
+              <circle cx="6" cy="7" r="2" />
+              <circle cx="18" cy="17" r="2" />
+            </svg>
+          </span>
+          <span class="brand__text">
+            <span class="brand__name">NEXO</span>
+            <span class="brand__tag">Contratos PDF</span>
+          </span>
+        </a>
+
+        <button
+          type="button"
+          class="icon-btn sidebar__close"
+          id="btn-fechar-menu"
+          aria-label="Fechar menu de navegação"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar__nav" aria-label="Seções do sistema">
+        <p class="sidebar__label">Workspace</p>
+
+        <a href="#visao-geral" class="nav-item is-active" data-page="visao-geral" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Visão geral</span>
+        </a>
+
+        <a href="#contratos" class="nav-item" data-page="contratos">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6M8 13h8M8 17h5" />
+          </svg>
+          <span>Contratos</span>
+        </a>
+
+        <a href="#clientes" class="nav-item" data-page="clientes">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Clientes</span>
+        </a>
+
+        <a href="#pendentes" class="nav-item" data-page="pendentes">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          <span>Pendentes</span>
+          <!-- Badge com total de contratos aguardando assinatura (admin + cliente) -->
+          <span class="nav-badge" id="badge-pendentes" aria-label="contratos aguardando assinatura">0</span>
+        </a>
+
+        <!-- Nova seção dedicada à separação entre PDF original, PDF final e evidências -->
+        <a href="#biblioteca" class="nav-item" data-page="biblioteca">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+            <path d="M9 7h6M9 11h4" />
+          </svg>
+          <span>Biblioteca</span>
+        </a>
+
+        <a href="#arquivo" class="nav-item" data-page="arquivo">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="5" rx="1" />
+            <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9M10 13h4" />
+          </svg>
+          <span>Arquivo</span>
+        </a>
+      </nav>
+
+      <div class="sidebar__footer">
+        <a href="#configuracoes" class="nav-item" data-page="configuracoes">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.16.06.34.09.51.09H21a2 2 0 1 1 0 4h-.09c-.66 0-1.26.39-1.51 1z" />
+          </svg>
+          <span>Configurações</span>
+        </a>
+
+        <div class="user-card" title="Administrador local (ambiente demonstrativo)">
+          <div class="user-card__avatar" id="sidebar-avatar" aria-hidden="true">M</div>
+          <div class="user-card__info">
+            <p class="user-card__name" id="sidebar-user-name">Marina Alves</p>
+            <p class="user-card__meta">Admin • Fluxo simulado</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ========== CONTEÚDO PRINCIPAL ========== -->
+    <main class="main-content" id="main-content">
+
+      <!-- ========================================================
+           SEÇÃO 1: VISÃO GERAL (DASHBOARD INICIAL)
+           ======================================================== -->
+      <section class="page-view is-active" id="page-visao-geral" data-section="visao-geral" aria-labelledby="titulo-visao-geral">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-visao-geral">Bom dia, Marina</h1>
+            <p class="page-subtitle" id="data-atual">Carregando data...</p>
+          </div>
+
+          <button type="button" class="btn btn--primary" data-action="novo-contrato">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </svg>
+            <span>Novo contrato</span>
+          </button>
+        </header>
+
+        <!-- Aviso discreto reforçando o modo demonstrativo -->
+        <div class="notice-bar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          </svg>
+          <p>
+            <strong>Fluxo orientado a PDF:</strong> importe um contrato pronto, revise os signatários e acompanhe a ordem (1º administrador → 2º cliente). Nesta etapa, assinaturas, links e envios são <strong>simulados localmente</strong> — prontos para integração futura com <strong>Clicksign</strong>.
+          </p>
+        </div>
+
+        <!-- Indicadores (KPIs) calculados em tempo real -->
+        <section class="kpi-grid" id="kpi-grid" aria-label="Indicadores de contratos"></section>
+
+        <!-- Tabela de contratos recentes -->
+        <section class="panel" aria-labelledby="titulo-recentes">
+          <div class="panel__header">
+            <div>
+              <h2 class="panel__title" id="titulo-recentes">Contratos recentes</h2>
+              <p class="panel__subtitle">Últimos PDFs enviados e status atual das assinaturas</p>
+            </div>
+            <button type="button" class="link-btn" data-goto="contratos">
+              <span>Ver todos</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14M13 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Contrato / PDF</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Última atualização</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="th-action">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tabela-recentes-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ========================================================
+           SEÇÃO 2: CONTRATOS (TODOS OS ESTADOS DE ASSINATURA)
+           ======================================================== -->
+      <section class="page-view" id="page-contratos" data-section="contratos" aria-labelledby="titulo-contratos">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-contratos">Contratos</h1>
+            <p class="page-subtitle" id="contratos-resumo">Gerencie seus PDFs e acompanhe cada etapa de assinatura.</p>
+          </div>
+
+          <button type="button" class="btn btn--primary" data-action="novo-contrato">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </svg>
+            <span>Novo contrato</span>
+          </button>
+        </header>
+
+        <section class="panel">
+          <div class="toolbar">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                id="busca-contratos"
+                placeholder="Buscar por título, código, PDF ou cliente..."
+                aria-label="Buscar contratos"
+              >
+            </div>
+
+            <div class="filter-group" id="filtros-status" role="group" aria-label="Filtrar por status de assinatura">
+              <button type="button" class="filter-pill is-active" data-status="todos">Todos</button>
+              <button type="button" class="filter-pill" data-status="aguardando_admin">Minha assinatura</button>
+              <button type="button" class="filter-pill" data-status="aguardando_cliente">Aguardando cliente</button>
+              <button type="button" class="filter-pill" data-status="concluido">Concluídos</button>
+              <button type="button" class="filter-pill" data-status="recusado">Recusados</button>
+              <button type="button" class="filter-pill" data-status="cancelado">Cancelados</button>
+            </div>
+          </div>
+
+          <div class="active-filter-banner" id="banner-filtro-cliente" hidden>
+            <span id="banner-filtro-texto"></span>
+            <button type="button" class="link-btn" id="btn-limpar-filtro-cliente">Limpar filtro</button>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Contrato / PDF</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Envio</th>
+                  <th scope="col">Signatários</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="th-action">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tabela-contratos-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ========================================================
+           SEÇÃO 3: CLIENTES (SIGNATÁRIOS CADASTRADOS)
+           ======================================================== -->
+      <section class="page-view" id="page-clientes" data-section="clientes" aria-labelledby="titulo-clientes">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-clientes">Clientes</h1>
+            <p class="page-subtitle">Signatários cadastrados com e-mail, WhatsApp e identificação para envio.</p>
+          </div>
+
+          <button type="button" class="btn btn--primary" data-action="novo-cliente">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Novo cliente</span>
+          </button>
+        </header>
+
+        <div class="toolbar toolbar--standalone">
+          <div class="search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              id="busca-clientes"
+              placeholder="Buscar por nome, empresa, e-mail ou WhatsApp..."
+              aria-label="Buscar clientes"
+            >
+          </div>
+        </div>
+
+        <div class="clients-grid" id="grid-clientes"></div>
+      </section>
+
+      <!-- ========================================================
+           SEÇÃO 4: PENDENTES (GERENCIAMENTO DE ASSINATURAS)
+           ======================================================== -->
+      <section class="page-view" id="page-pendentes" data-section="pendentes" aria-labelledby="titulo-pendentes">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-pendentes">Assinaturas pendentes</h1>
+            <p class="page-subtitle">Acompanhe os contratos que aguardam sua assinatura ou retorno do cliente.</p>
+          </div>
+
+          <button type="button" class="btn btn--primary" data-action="novo-contrato">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </svg>
+            <span>Novo contrato</span>
+          </button>
+        </header>
+
+        <div class="filter-group filter-group--standalone" id="filtros-pendentes" role="group" aria-label="Filtrar assinaturas pendentes">
+          <button type="button" class="filter-pill is-active" data-pending-filter="todas">Todas pendentes</button>
+          <button type="button" class="filter-pill" data-pending-filter="aguardando_admin">Aguardando minha assinatura</button>
+          <button type="button" class="filter-pill" data-pending-filter="aguardando_cliente">Aguardando cliente</button>
+        </div>
+
+        <div class="pending-list" id="lista-pendentes"></div>
+      </section>
+
+      <!-- ========================================================
+           SEÇÃO 5: BIBLIOTECA DE DOCUMENTOS
+           Separa claramente: PDF original, PDF final assinado e evidências.
+           ======================================================== -->
+      <section class="page-view" id="page-biblioteca" data-section="biblioteca" aria-labelledby="titulo-biblioteca">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-biblioteca">Biblioteca de documentos</h1>
+            <p class="page-subtitle">Versões originais, PDFs finais assinados e evidências mantidos em áreas separadas.</p>
+          </div>
+
+          <button type="button" class="btn btn--primary" data-action="novo-contrato">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+            </svg>
+            <span>Importar PDF</span>
+          </button>
+        </header>
+
+        <div class="library-stats" id="library-stats"></div>
+
+        <section class="panel">
+          <div class="toolbar">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                type="search"
+                id="busca-biblioteca"
+                placeholder="Buscar arquivo, contrato ou cliente..."
+                aria-label="Buscar na biblioteca de documentos"
+              >
+            </div>
+
+            <div class="filter-group" id="filtros-biblioteca" role="group" aria-label="Filtrar categoria de documento">
+              <button type="button" class="filter-pill is-active" data-doc-category="original">PDF original</button>
+              <button type="button" class="filter-pill" data-doc-category="modified">PDF modificado</button>
+              <button type="button" class="filter-pill" data-doc-category="final">PDF final assinado</button>
+              <button type="button" class="filter-pill" data-doc-category="evidencias">Evidências de assinatura</button>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Arquivo</th>
+                  <th scope="col">Contrato vinculado</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Data</th>
+                  <th scope="col">Origem</th>
+                  <th scope="col" class="th-action">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabela-biblioteca-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ========================================================
+           SEÇÃO 6: ARQUIVO (CONTRATOS ARQUIVADOS)
+           ======================================================== -->
+      <section class="page-view" id="page-arquivo" data-section="arquivo" aria-labelledby="titulo-arquivo">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-arquivo">Arquivo</h1>
+            <p class="page-subtitle">Contratos guardados fora das listas ativas do dia a dia.</p>
+          </div>
+        </header>
+
+        <section class="panel">
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Contrato / PDF</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Envio</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col" class="th-action">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabela-arquivo-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <!-- ========================================================
+           SEÇÃO 7: CONFIGURAÇÕES (ADMINISTRADOR E PROVEDOR)
+           ======================================================== -->
+      <section class="page-view" id="page-configuracoes" data-section="configuracoes" aria-labelledby="titulo-configuracoes">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title" id="titulo-configuracoes">Configurações</h1>
+            <p class="page-subtitle">Dados do administrador (1º signatário), provedor previsto e preferências locais.</p>
+          </div>
+        </header>
+
+        <div class="settings-grid">
+          <section class="panel panel--padded">
+            <h2 class="panel__title">Administrador (1º signatário)</h2>
+            <p class="panel__subtitle">Usado automaticamente na primeira etapa da ordem de assinatura.</p>
+
+            <form id="form-perfil" class="form-stack" novalidate>
+              <div class="form-field">
+                <label for="config-nome">Nome completo</label>
+                <input type="text" id="config-nome" name="nome" required maxlength="60" placeholder="Ex.: Marina Alves">
+              </div>
+
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="config-email">E-mail</label>
+                  <input type="email" id="config-email" name="email" placeholder="voce@exemplo.com">
+                </div>
+                <div class="form-field">
+                  <label for="config-whatsapp">WhatsApp</label>
+                  <input type="tel" id="config-whatsapp" name="whatsapp" placeholder="(11) 99999-9999">
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="config-documento">CPF / Identificação (opcional)</label>
+                <input type="text" id="config-documento" name="documento" placeholder="000.000.000-00">
+              </div>
+
+              <div class="form-actions form-actions--start">
+                <button type="submit" class="btn btn--primary">Salvar dados</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="panel panel--padded">
+            <h2 class="panel__title">Provedor de assinatura previsto</h2>
+            <p class="panel__subtitle">A arquitetura em <code>js/provider.js</code> permite conectar um provedor especializado via backend.</p>
+
+            <div class="form-stack">
+              <div class="form-field">
+                <label for="select-provedor-padrao">Provedor padrão</label>
+                <select id="select-provedor-padrao">
+                  <option value="clicksign">Clicksign (Recomendado para avaliação inicial)</option>
+                  <option value="d4sign">D4Sign (Alternativa)</option>
+                  <option value="zapsign">ZapSign (Alternativa)</option>
+                </select>
+              </div>
+
+              <div class="toggle-list">
+                <label class="toggle-row" for="toggle-tabela-compacta">
+                  <span>
+                    <strong>Modo compacto nas tabelas</strong>
+                    <small>Reduz o espaçamento vertical das linhas.</small>
+                  </span>
+                  <input type="checkbox" id="toggle-tabela-compacta" class="switch-input">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel panel--padded">
+            <h2 class="panel__title">Dados de demonstração</h2>
+            <p class="panel__subtitle">
+              Metadados e estados simulados ficam salvos no <code>localStorage</code>. PDFs enviados por upload ficam apenas na memória desta sessão.
+            </p>
+            <div class="form-actions form-actions--start">
+              <button type="button" class="btn btn--secondary" id="btn-restaurar-dados">
+                Restaurar dados iniciais
+              </button>
+            </div>
+          </section>
+
+          <section class="panel panel--padded">
+            <h2 class="panel__title">Integrações futuras (não ativas)</h2>
+            <p class="panel__subtitle">Etapas que dependem de backend e provedor especializado:</p>
+
+            <ul class="roadmap-list">
+              <li>
+                <span>Autenticação segura + Supabase Storage</span>
+                <span class="badge badge--neutral">Backend</span>
+              </li>
+              <li>
+                <span>API de envelopes Clicksign (assinatura real)</span>
+                <span class="badge badge--neutral">Provedor</span>
+              </li>
+              <li>
+                <span>Links individuais assinados com validade</span>
+                <span class="badge badge--neutral">Backend</span>
+              </li>
+              <li>
+                <span>Disparo real por WhatsApp e e-mail</span>
+                <span class="badge badge--neutral">Integração</span>
+              </li>
+            </ul>
+          </section>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!--
+    ============================================================
+    MODAL 1: IMPORTAÇÃO DE CONTRATO (3 ETAPAS)
+    1. Documento (upload PDF + preview)
+    2. Cliente (selecionar cadastrado ou cadastrar novo)
+    3. Revisão (ordem 1º Admin -> 2º Cliente + iniciar simulação)
+    ============================================================
+  -->
+  <div class="modal-backdrop" id="modal-novo-contrato" hidden>
+    <div class="modal modal--wizard" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-wizard">
+      <header class="modal__header">
+        <div>
+          <p class="modal__eyebrow">Novo processo de assinatura</p>
+          <h2 class="modal__title" id="titulo-modal-wizard">Importar contrato PDF</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-novo-contrato" aria-label="Fechar assistente">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- O wizard só importa o documento e identifica o cliente; a edição vem depois na área de documentos. -->
+      <nav class="wizard-stepper" id="wizard-stepper" aria-label="Etapas do novo contrato">
+        <button type="button" class="wizard-step is-active" data-wizard-step="1">
+          <span class="wizard-step__num">1</span>
+          <span class="wizard-step__label">Documento</span>
+        </button>
+        <button type="button" class="wizard-step" data-wizard-step="2">
+          <span class="wizard-step__num">2</span>
+          <span class="wizard-step__label">Cliente</span>
+        </button>
+        <button type="button" class="wizard-step" data-wizard-step="3">
+          <span class="wizard-step__num">3</span>
+          <span class="wizard-step__label">Revisão</span>
+        </button>
+      </nav>
+
+      <div class="modal__body wizard-body">
+
+        <!-- ===== ETAPA 1: DOCUMENTO PDF ===== -->
+        <div class="wizard-pane is-active" data-wizard-pane="1">
+          <input type="file" id="input-arquivo-pdf" accept="application/pdf,.pdf" hidden>
+
+          <!-- Área de arrastar e soltar (mostrada quando ainda não há arquivo) -->
+          <div class="dropzone" id="pdf-dropzone" role="button" tabindex="0" aria-label="Arraste um arquivo PDF aqui ou clique para selecionar">
+            <div class="dropzone__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+              </svg>
+            </div>
+            <p class="dropzone__title">Arraste seu contrato em PDF aqui</p>
+            <p class="dropzone__hint">Somente arquivos <strong>.pdf</strong> até <strong>20 MB</strong></p>
+            <button type="button" class="btn btn--primary btn--sm" id="btn-selecionar-pdf">
+              Selecionar arquivo PDF
+            </button>
+          </div>
+          <small class="field-error" id="erro-wizard-pdf"></small>
+
+          <!-- Cartão de arquivo carregado + prévia inline do PDF -->
+          <div id="wizard-pdf-loaded" hidden>
+            <div class="file-card">
+              <div class="file-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <path d="M14 2v6h6" />
+                </svg>
+              </div>
+              <div class="file-card__info">
+                <p class="file-card__name" id="wizard-pdf-nome">contrato.pdf</p>
+                <p class="file-card__meta" id="wizard-pdf-meta">0 KB • 1 página</p>
+                <p class="file-card__hash" id="wizard-pdf-hash">SHA-256: calculando...</p>
+              </div>
+              <div class="file-card__actions">
+                <button type="button" class="btn btn--secondary btn--sm" id="btn-substituir-pdf">Substituir</button>
+                <button type="button" class="btn btn--ghost btn--sm" id="btn-remover-pdf">Remover</button>
+              </div>
+            </div>
+
+            <div class="form-row wizard-meta-row">
+              <div class="form-field">
+                <label for="wizard-titulo">Título do contrato <span class="required">*</span></label>
+                <input type="text" id="wizard-titulo" placeholder="Ex.: Contrato de desenvolvimento web">
+                <small class="field-error" id="erro-wizard-titulo"></small>
+              </div>
+
+              <div class="form-field">
+                <label for="wizard-paginas">Total de páginas</label>
+                <input type="number" id="wizard-paginas" min="1" max="200" value="1">
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="wizard-observacoes">Observações internas (opcional)</label>
+              <input type="text" id="wizard-observacoes" placeholder="Ex.: Revisado pelo cliente, pronto para assinatura...">
+            </div>
+
+            <div class="pdf-preview-box">
+              <div class="pdf-preview-box__bar">
+                <span>Visualização do PDF original</span>
+                <a href="#" target="_blank" rel="noopener noreferrer" class="link-btn" id="wizard-pdf-open-tab">Abrir em nova aba</a>
+              </div>
+              <div id="wizard-pdf-iframe-slot" class="pdf-iframe-slot"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== ETAPA 2: CLIENTE / SIGNATÁRIO ===== -->
+        <div class="wizard-pane" data-wizard-pane="2">
+          <div class="segmented-control" role="tablist" aria-label="Origem do cliente">
+            <button type="button" class="segmented-btn is-active" data-client-mode="existente">Cliente cadastrado</button>
+            <button type="button" class="segmented-btn" data-client-mode="novo">Cadastrar novo cliente</button>
+          </div>
+
+          <!-- Modo A: selecionar cliente existente -->
+          <div id="wizard-cliente-existente" class="form-stack">
+            <div class="form-field">
+              <label for="wizard-select-cliente">Selecione o cliente <span class="required">*</span></label>
+              <select id="wizard-select-cliente"></select>
+              <small class="field-error" id="erro-wizard-cliente-select"></small>
+            </div>
+
+            <div class="signer-summary-box" id="wizard-cliente-resumo"></div>
+          </div>
+
+          <!-- Modo B: cadastrar novo cliente inline -->
+          <div id="wizard-cliente-novo" class="form-stack" hidden>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="wiz-cli-nome">Nome completo <span class="required">*</span></label>
+                <input type="text" id="wiz-cli-nome" placeholder="Ex.: Fernanda Lima">
+              </div>
+              <div class="form-field">
+                <label for="wiz-cli-empresa">Empresa / Razão social</label>
+                <input type="text" id="wiz-cli-empresa" placeholder="Ex.: Studio Lima">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="wiz-cli-email">E-mail <span class="required">*</span></label>
+                <input type="email" id="wiz-cli-email" placeholder="cliente@empresa.com">
+              </div>
+              <div class="form-field">
+                <label for="wiz-cli-whatsapp">WhatsApp <span class="required">*</span></label>
+                <input type="tel" id="wiz-cli-whatsapp" placeholder="(11) 99999-9999">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="wiz-cli-cpfcnpj">CPF / CNPJ (identificação)</label>
+                <input type="text" id="wiz-cli-cpfcnpj" placeholder="000.000.000-00 ou CNPJ">
+              </div>
+              <div class="form-field">
+                <label for="wiz-cli-cargo">Cargo / Papel do signatário</label>
+                <input type="text" id="wiz-cli-cargo" placeholder="Ex.: Sócio-diretor">
+              </div>
+            </div>
+            <small class="field-error" id="erro-wizard-cliente-novo"></small>
+          </div>
+        </div>
+
+        <!-- ===== ETAPA 3: CONFIRMAÇÃO DO CADASTRO ===== -->
+        <div class="wizard-pane" data-wizard-pane="3">
+          <div id="wizard-revisao-conteudo"></div>
+
+          <div class="review-options">
+            <div class="form-row">
+              <div class="form-field">
+                <label for="wizard-provedor">Provedor previsto para integração real</label>
+                <select id="wizard-provedor">
+                  <option value="clicksign">Clicksign (Recomendado)</option>
+                  <option value="d4sign">D4Sign</option>
+                  <option value="zapsign">ZapSign</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label>Canais futuros de envio ao cliente (simulado)</label>
+                <div class="checkbox-inline-group">
+                  <label class="checkbox-chip">
+                    <input type="checkbox" id="wizard-canal-whatsapp" checked>
+                    <span>WhatsApp</span>
+                  </label>
+                  <label class="checkbox-chip">
+                    <input type="checkbox" id="wizard-canal-email" checked>
+                    <span>E-mail</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="notice-bar notice-bar--compact">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 16v-4M12 8h.01" />
+            </svg>
+            <p>
+              Ao confirmar, o documento ficará disponível na Biblioteca e o editor integrado será aberto. A assinatura e os envios continuam simulados nesta etapa.
+            </p>
+          </div>
+        </div>
+
+      </div>
+
+      <footer class="modal__footer modal__footer--wizard">
+        <button type="button" class="btn btn--secondary" id="btn-wizard-voltar">Voltar</button>
+        <div class="modal__footer-right">
+          <button type="button" class="btn btn--ghost" data-close-modal="modal-novo-contrato">Cancelar</button>
+          <button type="button" class="btn btn--primary" id="btn-wizard-avancar">Continuar</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!--
+    ============================================================
+    MODAL 2: DETALHES DO CONTRATO (ABAS INTERNAS)
+    1. Resumo & PDF (visualização, signatários, cliente, ações)
+    2. Histórico de eventos
+    3. Documentos (Original, Modificado, Final e Evidências separados)
+    ============================================================
+  -->
+  <div class="modal-backdrop" id="modal-visualizar-contrato" hidden>
+    <div class="modal modal--wizard" role="dialog" aria-modal="true" aria-labelledby="detalhe-titulo">
+      <header class="modal__header">
+        <div>
+          <p class="modal__eyebrow" id="detalhe-codigo">NX-2026-000</p>
+          <h2 class="modal__title" id="detalhe-titulo">Título do contrato</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-visualizar-contrato" aria-label="Fechar detalhes">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="modal-tabs" id="detalhe-tabs" role="tablist" aria-label="Seções do contrato">
+        <button type="button" class="modal-tab is-active" data-detail-tab="resumo">Resumo &amp; PDF</button>
+        <button type="button" class="modal-tab" data-detail-tab="historico">Histórico de eventos</button>
+        <button type="button" class="modal-tab" data-detail-tab="documentos">Documentos</button>
+      </div>
+
+      <div class="modal__body" id="detalhe-conteudo"></div>
+    </div>
+  </div>
+
+  <!-- Editor único de documentos: acessível pela Biblioteca e pelos detalhes do contrato. -->
+      <div class="modal-backdrop modal-backdrop--editor" id="modal-editor-documento" hidden>
+        <section class="document-editor-modal" role="dialog" aria-modal="true" aria-labelledby="editor-documento-titulo">
+          <header class="document-editor-header">
+            <div class="document-editor-title">
+              <p class="modal__eyebrow" id="editor-documento-status">PDF original preservado</p>
+              <h2 class="modal__title" id="editor-documento-titulo">Editar documento</h2>
+            </div>
+            <div class="document-editor-header-actions">
+              <button type="button" class="btn btn--secondary btn--sm" id="btn-editor-abrir-pdf" disabled>Abrir PDF</button>
+              <button type="button" class="btn btn--primary btn--sm" id="btn-salvar-pdf-modificado">Salvar alterações</button>
+              <button type="button" class="icon-btn" data-close-modal="modal-editor-documento" aria-label="Fechar editor">×</button>
+            </div>
+          </header>
+
+          <div class="document-editor-layout">
+            <aside class="document-editor-sidebar" aria-label="Ferramentas e informações do documento">
+              <details class="editor-panel" open>
+                <summary>Informações do contrato</summary>
+                <div class="editor-panel-content">
+                  <label for="editor-info-titulo">Título do contrato</label>
+                  <input id="editor-info-titulo" data-contract-field="titulo" type="text">
+                  <label for="editor-info-cliente">Contratante</label>
+                  <input id="editor-info-cliente" data-contract-field="nomeContratante" type="text">
+                  <label for="editor-info-cpf">CPF / CNPJ</label>
+                  <input id="editor-info-cpf" data-contract-field="cpfCnpj" type="text">
+                  <label for="editor-info-prazo">Prazo</label>
+                  <input id="editor-info-prazo" data-contract-field="prazo" type="text" placeholder="Ex.: 12 meses">
+                  <label for="editor-info-valor">Valor</label>
+                  <input id="editor-info-valor" data-contract-field="valor" type="text" placeholder="Ex.: R$ 5.000,00">
+                  <label for="editor-info-data">Data</label>
+                  <input id="editor-info-data" data-contract-field="data" type="text" placeholder="Ex.: 26/12/2026">
+                  <label for="editor-info-outros">Outras informações</label>
+                  <textarea id="editor-info-outros" data-contract-field="outrasInformacoes" rows="2"></textarea>
+                  <label class="editor-field-label" for="editor-campo-variavel">Campo para posicionar no PDF</label>
+                  <select id="editor-campo-variavel" aria-label="Campo variável">
+                    <option value="cliente">Contratante</option>
+                    <option value="cpfCnpj">CPF / CNPJ</option>
+                    <option value="prazo">Prazo</option>
+                    <option value="valor">Valor</option>
+                    <option value="data">Data</option>
+                    <option value="empresa">Empresa</option>
+                    <option value="administrador">Administrador</option>
+                    <option value="titulo">Título</option>
+                    <option value="codigo">Código do contrato</option>
+                    <option value="outrasInformacoes">Outras informações</option>
+                  </select>
+                  <button type="button" class="btn btn--secondary btn--sm" id="btn-editor-campo">Posicionar campo no PDF</button>
+                </div>
+              </details>
+
+              <details class="editor-panel">
+                <summary>Signatários e assinaturas</summary>
+                <div class="editor-panel-content">
+                  <div class="signer-order-mini" id="prep-signatarios-lista"></div>
+                  <label for="prep-pos-signatario">Assinatura de</label>
+                  <select id="prep-pos-signatario" aria-label="Signatário">
+                    <option value="admin">Administrador</option>
+                    <option value="cliente">Cliente</option>
+                  </select>
+                  <button type="button" class="btn btn--secondary btn--sm" id="btn-marcar-assinatura" aria-pressed="false">Marcar área no PDF</button>
+                  <ul class="positions-list" id="prep-posicoes-lista"></ul>
+                </div>
+              </details>
+
+              <details class="editor-panel">
+                <summary>Texto livre</summary>
+                <div class="editor-panel-content">
+                  <p class="prep-block__hint">Ative a ferramenta e clique na página para inserir. Edite o texto diretamente na caixa e arraste a borda para mover.</p>
+                  <button type="button" class="btn btn--secondary btn--sm" id="btn-editor-texto">Inserir texto</button>
+                  <label class="editor-field-label" for="editor-texto-conteudo">Texto selecionado</label>
+                  <textarea id="editor-texto-conteudo" rows="3" placeholder="Selecione um texto no PDF" disabled></textarea>
+                  <div class="editor-actions">
+                    <label for="editor-tamanho-fonte">Tamanho da fonte</label>
+                    <input type="number" id="editor-tamanho-fonte" min="6" max="72" value="12" disabled>
+                    <button type="button" class="btn btn--ghost btn--sm" id="btn-editor-excluir" disabled>Excluir seleção</button>
+                  </div>
+                </div>
+              </details>
+              <p class="editor-save-status" id="editor-save-status" role="status">As alterações salvas serão incorporadas a uma cópia; o PDF original permanece preservado.</p>
+            </aside>
+
+            <main class="document-editor-workspace">
+              <div class="pdf-editor-toolbar">
+                <div class="page-nav">
+                  <button type="button" class="btn btn--ghost btn--sm" id="btn-prep-pag-ant" aria-label="Página anterior">‹</button>
+                  <span id="prep-pagina-info">Página 1 de 1</span>
+                  <button type="button" class="btn btn--ghost btn--sm" id="btn-prep-pag-prox" aria-label="Próxima página">›</button>
+                </div>
+                <div class="pdf-zoom-controls" aria-label="Controles de zoom">
+                  <button type="button" class="btn btn--ghost btn--sm" id="btn-pdf-zoom-menos" aria-label="Diminuir zoom">−</button>
+                  <span id="pdf-zoom-info">Ajustar largura</span>
+                  <button type="button" class="btn btn--ghost btn--sm" id="btn-pdf-zoom-mais" aria-label="Aumentar zoom">+</button>
+                  <button type="button" class="btn btn--ghost btn--sm" id="btn-pdf-fit-width">Largura</button>
+                  <button type="button" class="btn btn--ghost btn--sm" id="btn-pdf-fit-page">Página</button>
+                </div>
+              </div>
+              <div class="pdf-editor-stage" id="pdf-editor-stage">
+                <div class="pdf-editor-page" id="pdf-editor-page">
+                  <canvas id="prep-pdf-canvas" aria-label="Página do contrato PDF"></canvas>
+                  <div class="pdf-editor-overlay" id="prep-pdf-overlay"></div>
+                </div>
+              </div>
+              <nav class="pdf-page-thumbnails" id="pdf-page-thumbnails" aria-label="Miniaturas das páginas"></nav>
+              <a href="#" target="_blank" rel="noopener noreferrer" class="link-btn pdf-open-tab" id="prep-pdf-open-tab">Abrir PDF original</a>
+            </main>
+          </div>
+          <footer class="document-editor-footer">
+            <span>Campos de texto serão incorporados ao PDF. Áreas de assinatura são referências para o provedor futuro.</span>
+            <div class="document-editor-footer-actions">
+              <button type="button" class="btn btn--secondary" data-close-modal="modal-editor-documento">Fechar</button>
+              <button type="button" class="btn btn--primary" data-save-and-view-contract>Salvar e voltar ao contrato</button>
+            </div>
+          </footer>
+        </section>
+      </div>
+
+  <!--
+    ============================================================
+    MODAL 3: ENVIAR / REENVIAR LINK INDIVIDUAL (WHATSAPP / E-MAIL)
+    Estrutura visual pronta para disparo futuro; nesta etapa
+    apenas copia o link e registra um evento simulado.
+    ============================================================
+  -->
+  <div class="modal-backdrop" id="modal-enviar-link" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-envio">
+      <header class="modal__header">
+        <div>
+          <p class="modal__eyebrow">Envio simulado</p>
+          <h2 class="modal__title" id="titulo-modal-envio">Enviar link individual ao cliente</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-enviar-link" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="modal__body form-stack" id="envio-conteudo"></div>
+    </div>
+  </div>
+
+  <!--
+    ============================================================
+    MODAL 4: VISUALIZAR EVIDÊNCIAS (JSON SIMULADO DO PROVEDOR)
+    ============================================================
+  -->
+  <div class="modal-backdrop" id="modal-evidencias" hidden>
+    <div class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-evidencias">
+      <header class="modal__header">
+        <div>
+          <p class="modal__eyebrow">Registro demonstrativo do provedor</p>
+          <h2 class="modal__title" id="titulo-modal-evidencias">Evidências de assinatura</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-evidencias" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="modal__body" id="evidencias-conteudo"></div>
+    </div>
+  </div>
+
+  <!--
+    ============================================================
+    MODAL 5: NOVO CLIENTE (ATUALIZADO COM WHATSAPP E IDENTIFICAÇÃO)
+    ============================================================
+  -->
+  <div class="modal-backdrop" id="modal-novo-cliente" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-cliente">
+      <header class="modal__header">
+        <div>
+          <h2 class="modal__title" id="titulo-modal-cliente">Novo cliente</h2>
+          <p class="modal__subtitle">Dados usados para identificar o signatário e enviar links individuais.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="modal-novo-cliente" aria-label="Fechar janela">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <form id="form-novo-cliente" class="modal__body form-stack" novalidate>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cliente-nome">Nome completo <span class="required">*</span></label>
+            <input type="text" id="cliente-nome" name="nome" placeholder="Ex.: Lucas Ferreira" required>
+            <small class="field-error" id="erro-cliente-nome"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="cliente-empresa">Empresa / Razão social</label>
+            <input type="text" id="cliente-empresa" name="empresa" placeholder="Ex.: Estúdio Bruma">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cliente-email">E-mail <span class="required">*</span></label>
+            <input type="email" id="cliente-email" name="email" placeholder="contato@empresa.com" required>
+            <small class="field-error" id="erro-cliente-email"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="cliente-whatsapp">WhatsApp <span class="required">*</span></label>
+            <input type="tel" id="cliente-whatsapp" name="whatsapp" placeholder="(11) 99999-9999" required>
+            <small class="field-error" id="erro-cliente-whatsapp"></small>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label for="cliente-cpfcnpj">CPF / CNPJ</label>
+            <input type="text" id="cliente-cpfcnpj" name="cpfCnpj" placeholder="000.000.000-00 ou CNPJ">
+          </div>
+
+          <div class="form-field">
+            <label for="cliente-cargo">Cargo / Segmento</label>
+            <input type="text" id="cliente-cargo" name="cargo" placeholder="Ex.: Sócio-diretor">
+          </div>
+        </div>
+
+        <footer class="modal__footer">
+          <button type="button" class="btn btn--secondary" data-close-modal="modal-novo-cliente">Cancelar</button>
+          <button type="submit" class="btn btn--primary">Salvar cliente</button>
+        </footer>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notificações rápidas (toasts) -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!--
+    ORDEM DE CARREGAMENTO DOS SCRIPTS:
+    PDF.js renderiza as páginas; pdf-lib incorpora textos somente na cópia modificada.
+    As duas bibliotecas ficam locais para não exigir rede durante o uso do NEXO.
+  -->
+  <script src="vendor/pdf.min.js"></script>
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/provider.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
