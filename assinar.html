@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Assinatura eletrônica individual de contrato — NEXO.">
+  <title>NEXO — Assinatura de Documento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .signer-page {
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+    .signer-shell {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+    .signer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .signer-pdf-frame {
+      width: 100%;
+      height: 540px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: #14171d;
+    }
+    .signer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .signer-meta-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+    .signer-meta-box small {
+      display: block;
+      color: var(--text-tertiary);
+      font-size: 11.5px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .signer-meta-box strong {
+      font-size: 14px;
+      word-break: break-word;
+    }
+    .consent-box {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+    .consent-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 12px;
+      cursor: pointer;
+      color: var(--text-primary);
+      font-size: 13.5px;
+    }
+    .consent-check input {
+      margin-top: 3px;
+    }
+    .otp-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .otp-row input {
+      max-width: 180px;
+      font-size: 18px;
+      letter-spacing: 0.25em;
+      text-align: center;
+    }
+    .hash-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      word-break: break-all;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body class="signer-page">
+  <main class="signer-shell">
+    <header class="signer-header">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 17V7l12 10V7" />
+            <circle cx="6" cy="7" r="2" />
+            <circle cx="18" cy="17" r="2" />
+          </svg>
+        </span>
+        <span class="brand__text">
+          <span class="brand__name">NEXO</span>
+          <span class="brand__tag">Ambiente seguro de assinatura</span>
+        </span>
+      </div>
+      <span class="badge badge--neutral" id="signer-status-badge">Carregando...</span>
+    </header>
+
+    <div class="auth-feedback" id="signer-feedback" hidden></div>
+
+    <section class="panel panel--padded" id="signer-loading">
+      <p style="margin:0;color:var(--text-secondary);">Validando link individual de assinatura...</p>
+    </section>
+
+    <section class="panel panel--padded" id="signer-content" hidden>
+      <div style="margin-bottom:16px;">
+        <p style="margin:0 0 4px;font-size:12.5px;color:var(--text-tertiary);" id="signer-contract-code"></p>
+        <h1 style="margin:0;font-size:22px;" id="signer-contract-title"></h1>
+      </div>
+
+      <div class="signer-grid" style="margin-bottom:16px;">
+        <div class="signer-meta-box">
+          <small>Solicitado por</small>
+          <strong id="signer-requester"></strong>
+        </div>
+        <div class="signer-meta-box">
+          <small>Signatário esperado</small>
+          <strong id="signer-name"></strong>
+          <div style="font-size:12.5px;color:var(--text-secondary);" id="signer-email"></div>
+        </div>
+        <div class="signer-meta-box">
+          <small>Modalidade e classificação</small>
+          <strong id="signer-modality"></strong>
+          <div style="font-size:12px;color:var(--text-tertiary);" id="signer-identity-note"></div>
+        </div>
+      </div>
+
+      <div class="signer-meta-box" style="margin-bottom:16px;">
+        <small>Integridade do documento (SHA-256 calculado no backend)</small>
+        <span class="hash-mono" id="signer-doc-hash"></span>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+          <h2 style="margin:0;font-size:16px;">1. Leitura integral do documento</h2>
+          <a id="signer-open-pdf" class="link-btn" target="_blank" rel="noopener noreferrer">Abrir PDF em nova aba</a>
+        </div>
+        <iframe id="signer-pdf-iframe" class="signer-pdf-frame" title="Visualizador do contrato PDF"></iframe>
+      </div>
+
+      <div style="margin-bottom:18px;" id="signer-otp-section">
+        <h2 style="margin:0 0 8px;font-size:16px;">2. Confirmação de e-mail por código de uso único</h2>
+        <p style="margin:0 0 12px;font-size:13.5px;color:var(--text-secondary);" id="signer-otp-status">
+          Envie um código de 6 dígitos para o seu e-mail cadastrado para comprovar posse do endereço.
+        </p>
+        <div class="otp-row" id="signer-otp-controls">
+          <button type="button" class="btn btn--secondary" id="btn-send-otp">Enviar código para meu e-mail</button>
+          <input type="text" id="input-otp-code" maxlength="6" inputmode="numeric" placeholder="000000" aria-label="Código de 6 dígitos">
+          <button type="button" class="btn btn--primary" id="btn-verify-otp">Confirmar código</button>
+        </div>
+      </div>
+
+      <div id="signer-consent-section">
+        <h2 style="margin:0 0 8px;font-size:16px;">3. Declaração de consentimento e confirmação</h2>
+        <div class="consent-box">
+          <strong id="consent-title" style="display:block;margin-bottom:6px;color:var(--text-primary);"></strong>
+          <p id="consent-body" style="margin:0;"></p>
+        </div>
+        <label class="consent-check">
+          <input type="checkbox" id="checkbox-consent">
+          <span>Li integralmente o documento acima, concordo com seu conteúdo e aceito o método de assinatura apresentado.</span>
+        </label>
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;">
+          <button type="button" class="btn btn--primary" id="btn-confirm-sign" disabled>Confirmar assinatura</button>
+          <button type="button" class="btn btn--danger" id="btn-refuse-sign">Recusar documento</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel panel--padded" id="signer-done" hidden>
+      <h2 style="margin:0 0 8px;color:var(--status-success-text);" id="signer-done-title">Assinatura registrada com sucesso</h2>
+      <p style="margin:0 0 12px;color:var(--text-secondary);" id="signer-done-desc"></p>
+      <div class="signer-meta-box" id="signer-done-hash-box" hidden>
+        <small>Hash da evidência registrada</small>
+        <span class="hash-mono" id="signer-done-hash"></span>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/assinar.js"></script>
+</body>
+</html>

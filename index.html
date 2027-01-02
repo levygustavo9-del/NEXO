@@ -21,11 +21,101 @@
 <body>
   <!--
     ============================================================
-    ESTRUTURA PRINCIPAL DA APLICAÇÃO (.app-shell)
-    Desktop: CSS Grid com sidebar fixa à esquerda e conteúdo à direita.
+    TELA DE AUTENTICAÇÃO REAL (#auth-screen)
+    Visível quando não há sessão ativa no Supabase Auth.
+    Protege todas as seções privadas de .app-shell.
     ============================================================
   -->
-  <div class="app-shell">
+  <div class="auth-screen" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand">
+          <span class="brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 17V7l12 10V7" />
+              <circle cx="6" cy="7" r="2" />
+              <circle cx="18" cy="17" r="2" />
+            </svg>
+          </span>
+          <span class="brand__text">
+            <span class="brand__name">NEXO</span>
+            <span class="brand__tag">Contratos &amp; Assinaturas</span>
+          </span>
+        </div>
+      </div>
+
+      <h1 class="auth-title" id="auth-title">Entrar no NEXO</h1>
+      <p class="auth-subtitle" id="auth-subtitle">Acesse sua conta privada para gerenciar contratos e PDFs.</p>
+
+      <div class="auth-feedback" id="auth-feedback" hidden></div>
+
+      <!-- Formulário: Login -->
+      <form id="form-auth-login" class="form-stack" novalidate>
+        <div class="form-field">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" autocomplete="email" placeholder="voce@empresa.com" required>
+        </div>
+        <div class="form-field">
+          <label for="login-senha">Senha</label>
+          <input type="password" id="login-senha" autocomplete="current-password" placeholder="Sua senha" required>
+        </div>
+        <button type="submit" class="btn btn--primary" id="btn-auth-login">Entrar</button>
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-auth-mode="recuperar">Esqueci minha senha</button>
+          <button type="button" class="link-btn" data-auth-mode="cadastro">Criar conta</button>
+        </div>
+      </form>
+
+      <!-- Formulário: Cadastro -->
+      <form id="form-auth-cadastro" class="form-stack" hidden novalidate>
+        <div class="form-field">
+          <label for="cad-nome">Nome completo</label>
+          <input type="text" id="cad-nome" autocomplete="name" placeholder="Seu nome completo" required>
+        </div>
+        <div class="form-field">
+          <label for="cad-email">E-mail</label>
+          <input type="email" id="cad-email" autocomplete="email" placeholder="voce@empresa.com" required>
+        </div>
+        <div class="form-field">
+          <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
+          <input type="password" id="cad-senha" autocomplete="new-password" minlength="6" placeholder="Crie uma senha forte" required>
+        </div>
+        <button type="submit" class="btn btn--primary" id="btn-auth-cadastro">Criar conta</button>
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-auth-mode="login">Já tenho uma conta</button>
+        </div>
+      </form>
+
+      <!-- Formulário: Recuperar senha -->
+      <form id="form-auth-recuperar" class="form-stack" hidden novalidate>
+        <div class="form-field">
+          <label for="rec-email">E-mail da conta</label>
+          <input type="email" id="rec-email" autocomplete="email" placeholder="voce@empresa.com" required>
+        </div>
+        <button type="submit" class="btn btn--primary" id="btn-auth-recuperar">Enviar link de recuperação</button>
+        <div class="auth-links">
+          <button type="button" class="link-btn" data-auth-mode="login">Voltar para login</button>
+        </div>
+      </form>
+
+      <!-- Formulário: Definir nova senha (pós-link do e-mail) -->
+      <form id="form-auth-nova-senha" class="form-stack" hidden novalidate>
+        <div class="form-field">
+          <label for="nova-senha">Nova senha (mínimo 6 caracteres)</label>
+          <input type="password" id="nova-senha" autocomplete="new-password" minlength="6" placeholder="Digite sua nova senha" required>
+        </div>
+        <button type="submit" class="btn btn--primary" id="btn-auth-nova-senha">Salvar nova senha</button>
+      </form>
+    </div>
+  </div>
+
+  <!--
+    ============================================================
+    ESTRUTURA PRINCIPAL DA APLICAÇÃO (.app-shell)
+    Fica oculta (hidden) até que uma sessão real do Supabase Auth exista.
+    ============================================================
+  -->
+  <div class="app-shell" id="app-shell" hidden>
 
     <!-- ========== CABEÇALHO MÓVEL (visível apenas <= 900px) ========== -->
     <header class="mobile-header" aria-label="Barra superior móvel">
@@ -165,13 +255,21 @@
           <span>Configurações</span>
         </a>
 
-        <div class="user-card" title="Administrador local (ambiente demonstrativo)">
-          <div class="user-card__avatar" id="sidebar-avatar" aria-hidden="true">M</div>
+        <div class="user-card" title="Conta autenticada no Supabase">
+          <div class="user-card__avatar" id="sidebar-avatar" aria-hidden="true">U</div>
           <div class="user-card__info">
-            <p class="user-card__name" id="sidebar-user-name">Marina Alves</p>
-            <p class="user-card__meta">Admin • Fluxo simulado</p>
+            <p class="user-card__name" id="sidebar-user-name">Carregando...</p>
+            <p class="user-card__meta" id="sidebar-user-meta">Supabase • Privado</p>
           </div>
         </div>
+
+        <button type="button" class="btn btn--ghost btn--sm sidebar__logout" id="btn-logout">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="m16 17 5-5-5-5M21 12H9" />
+          </svg>
+          <span>Sair da conta</span>
+        </button>
       </div>
     </aside>
 
@@ -196,13 +294,13 @@
           </button>
         </header>
 
-        <!-- Aviso discreto reforçando o modo demonstrativo -->
-        <div class="notice-bar">
+        <!-- Status real do backend e provedor -->
+        <div class="notice-bar" id="dashboard-provider-notice">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
           </svg>
           <p>
-            <strong>Fluxo orientado a PDF:</strong> importe um contrato pronto, revise os signatários e acompanhe a ordem (1º administrador → 2º cliente). Nesta etapa, assinaturas, links e envios são <strong>simulados localmente</strong> — prontos para integração futura com <strong>Clicksign</strong>.
+            <strong>Plataforma independente NEXO (Supabase):</strong> contratos, versões congeladas com SHA-256 no backend, links individuais, código OTP, evidências imutáveis, fluxo externo <strong>GOV.BR</strong> e suporte a <strong>ICP-Brasil</strong> — sem dependência de Clicksign, D4Sign ou ZapSign.
           </p>
         </div>
 
@@ -511,11 +609,11 @@
 
             <div class="form-stack">
               <div class="form-field">
-                <label for="select-provedor-padrao">Provedor padrão</label>
+                <label for="select-provedor-padrao">Modalidade padrão</label>
                 <select id="select-provedor-padrao">
-                  <option value="clicksign">Clicksign (Recomendado para avaliação inicial)</option>
-                  <option value="d4sign">D4Sign (Alternativa)</option>
-                  <option value="zapsign">ZapSign (Alternativa)</option>
+                  <option value="nexo_propria">Assinatura Própria NEXO (Link + OTP + Consentimento)</option>
+                  <option value="govbr_externo">Assinatura GOV.BR (fluxo externo)</option>
+                  <option value="icp_brasil">ICP-Brasil (importação PAdES)</option>
                 </select>
               </div>
 
@@ -533,37 +631,45 @@
           </section>
 
           <section class="panel panel--padded">
-            <h2 class="panel__title">Dados de demonstração</h2>
+            <h2 class="panel__title">Armazenamento e conta</h2>
             <p class="panel__subtitle">
-              Metadados e estados simulados ficam salvos no <code>localStorage</code>. PDFs enviados por upload ficam apenas na memória desta sessão.
+              Seus contratos, clientes, histórico e PDFs ficam salvos no <strong>Supabase</strong> (PostgreSQL + Storage privado com RLS). Nada pertence a outros usuários ou fica restrito ao navegador.
             </p>
             <div class="form-actions form-actions--start">
-              <button type="button" class="btn btn--secondary" id="btn-restaurar-dados">
-                Restaurar dados iniciais
+              <button type="button" class="btn btn--secondary" id="btn-recarregar-workspace">
+                Atualizar dados do servidor
               </button>
             </div>
           </section>
 
           <section class="panel panel--padded">
-            <h2 class="panel__title">Integrações futuras (não ativas)</h2>
-            <p class="panel__subtitle">Etapas que dependem de backend e provedor especializado:</p>
+            <h2 class="panel__title">Status das integrações</h2>
+            <p class="panel__subtitle">Situação real dos serviços do NEXO nesta implantação:</p>
 
             <ul class="roadmap-list">
               <li>
-                <span>Autenticação segura + Supabase Storage</span>
-                <span class="badge badge--neutral">Backend</span>
+                <span>Autenticação, PostgreSQL e RLS</span>
+                <span class="badge badge--finalizado">Ativo</span>
               </li>
               <li>
-                <span>API de envelopes Clicksign (assinatura real)</span>
-                <span class="badge badge--neutral">Provedor</span>
+                <span>Storage privado + SHA-256 no backend</span>
+                <span class="badge badge--finalizado">Ativo</span>
               </li>
               <li>
-                <span>Links individuais assinados com validade</span>
-                <span class="badge badge--neutral">Backend</span>
+                <span>Links individuais + OTP + Consentimento</span>
+                <span class="badge badge--finalizado">Ativo</span>
               </li>
               <li>
-                <span>Disparo real por WhatsApp e e-mail</span>
-                <span class="badge badge--neutral">Integração</span>
+                <span>Relatório de evidências em PDF</span>
+                <span class="badge badge--finalizado">Ativo</span>
+              </li>
+              <li>
+                <span>GOV.BR (fluxo externo) &amp; ICP-Brasil</span>
+                <span class="badge badge--aguardando">Importação + validação</span>
+              </li>
+              <li>
+                <span>E-mail transacional automático (Resend)</span>
+                <span class="badge badge--neutral">Configurar chave</span>
               </li>
             </ul>
           </section>
@@ -743,11 +849,11 @@
           <div class="review-options">
             <div class="form-row">
               <div class="form-field">
-                <label for="wizard-provedor">Provedor previsto para integração real</label>
+                <label for="wizard-provedor">Modalidade de assinatura</label>
                 <select id="wizard-provedor">
-                  <option value="clicksign">Clicksign (Recomendado)</option>
-                  <option value="d4sign">D4Sign</option>
-                  <option value="zapsign">ZapSign</option>
+                  <option value="nexo_propria">Assinatura Própria NEXO (Link + OTP + Consentimento)</option>
+                  <option value="govbr_externo">Assinatura GOV.BR (fluxo externo)</option>
+                  <option value="icp_brasil">ICP-Brasil (importação PAdES)</option>
                 </select>
               </div>
               <div class="form-field">
@@ -1061,10 +1167,12 @@
     PDF.js renderiza as páginas; pdf-lib incorpora textos somente na cópia modificada.
     As duas bibliotecas ficam locais para não exigir rede durante o uso do NEXO.
   -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
   <script src="vendor/pdf.min.js"></script>
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/provider.js"></script>
+  <script src="js/supabase-client.js"></script>
   <script src="js/data.js"></script>
   <script src="js/navigation.js"></script>
   <script src="js/app.js"></script>

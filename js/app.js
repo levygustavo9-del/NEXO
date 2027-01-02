@@ -8,8 +8,224 @@
    - Histórico de eventos, envio simulado (WhatsApp/E-mail) e evidências.
    ========================================================================== */
 
-/* Estado principal da aplicação (carregado de data.js / localStorage) */
-let estado = carregarEstado();
+/* Estado principal da aplicação (Supabase quando autenticado; fallback local) */
+let usuarioAtual = null;
+const modoSupabaseAtivo = () => typeof nexoAuth !== 'undefined' && Boolean(window.supabase?.createClient);
+let estado = modoSupabaseAtivo() ? criarEstadoVazio() : carregarEstado();
+
+/* Limpa URLs blob em memória ao trocar de conta ou sair */
+function limparCachePdfsSessao() {
+  if (typeof repositorioPdfMemoria !== 'undefined') {
+    repositorioPdfMemoria.forEach((item) => {
+      if (item?.url) URL.revokeObjectURL(item.url);
+    });
+    repositorioPdfMemoria.clear();
+  }
+}
+
+/* ==========================================================================
+   0. AUTENTICAÇÃO REAL (SUPABASE AUTH) E SINCRONIZAÇÃO DO WORKSPACE
+   ========================================================================== */
+
+const AUTH_COPY = {
+  login: {
+    titulo: 'Entrar no NEXO',
+    subtitulo: 'Acesse sua conta privada para gerenciar contratos e PDFs.'
+  },
+  cadastro: {
+    titulo: 'Criar conta no NEXO',
+    subtitulo: 'Seus contratos e PDFs ficam isolados e protegidos por usuário.'
+  },
+  recuperar: {
+    titulo: 'Recuperar senha',
+    subtitulo: 'Enviaremos um link seguro para você redefinir sua senha.'
+  },
+  'nova-senha': {
+    titulo: 'Definir nova senha',
+    subtitulo: 'Escolha uma nova senha para continuar acessando sua conta.'
+  }
+};
+
+function definirFeedbackAuth(mensagem = '', tipo = '') {
+  const el = document.getElementById('auth-feedback');
+  if (!el) return;
+  if (!mensagem) {
+    el.hidden = true;
+    el.textContent = '';
+    el.className = 'auth-feedback';
+    return;
+  }
+  el.hidden = false;
+  el.textContent = mensagem;
+  el.className = `auth-feedback${tipo ? ` auth-feedback--${tipo}` : ''}`;
+}
+
+function exibirTelaAuth(modo = 'login', mensagem = '', tipoMensagem = '') {
+  const authScreen = document.getElementById('auth-screen');
+  const appShell = document.getElementById('app-shell');
+  if (authScreen) authScreen.hidden = false;
+  if (appShell) appShell.hidden = true;
+
+  const copy = AUTH_COPY[modo] || AUTH_COPY.login;
+  const titleEl = document.getElementById('auth-title');
+  const subEl = document.getElementById('auth-subtitle');
+  if (titleEl) titleEl.textContent = copy.titulo;
+  if (subEl) subEl.textContent = copy.subtitulo;
+
+  const formas = {
+    login: 'form-auth-login',
+    cadastro: 'form-auth-cadastro',
+    recuperar: 'form-auth-recuperar',
+    'nova-senha': 'form-auth-nova-senha'
+  };
+  Object.entries(formas).forEach(([chave, id]) => {
+    const form = document.getElementById(id);
+    if (form) form.hidden = chave !== modo;
+  });
+
+  definirFeedbackAuth(mensagem, tipoMensagem);
+}
+
+function exibirWorkspaceAutenticado() {
+  const authScreen = document.getElementById('auth-screen');
+  const appShell = document.getElementById('app-shell');
+  if (authScreen) authScreen.hidden = true;
+  if (appShell) appShell.hidden = false;
+}
+
+async function sincronizarWorkspaceSupabase(user) {
+  if (!user) return;
+  const dados = await nexoDb.carregarWorkspace(user);
+  estado = dados;
+  renderizarTudo();
+}
+
+function configurarEventosAuth() {
+  document.querySelectorAll('[data-auth-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      exibirTelaAuth(btn.dataset.authMode || 'login');
+    });
+  });
+
+  document.getElementById('form-auth-login')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-auth-login');
+    const email = document.getElementById('login-email').value.trim();
+    const senha = document.getElementById('login-senha').value;
+    if (!email || !senha) {
+      definirFeedbackAuth('Informe e-mail e senha.', 'error');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Entrando...';
+    definirFeedbackAuth();
+    try {
+      await nexoAuth.entrar({ email, senha });
+      e.target.reset();
+    } catch (erro) {
+      definirFeedbackAuth(erro.message || 'Não foi possível entrar.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Entrar';
+    }
+  });
+
+  document.getElementById('form-auth-cadastro')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-auth-cadastro');
+    const nome = document.getElementById('cad-nome').value.trim();
+    const email = document.getElementById('cad-email').value.trim();
+    const senha = document.getElementById('cad-senha').value;
+    if (!nome || !email || senha.length < 6) {
+      definirFeedbackAuth('Preencha nome, e-mail válido e senha com ao menos 6 caracteres.', 'error');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Criando conta...';
+    definirFeedbackAuth();
+    try {
+      const res = await nexoAuth.cadastrar({ nome, email, senha });
+      e.target.reset();
+      if (res?.session) {
+        mostrarToast('Conta criada com sucesso!', 'success');
+      } else {
+        exibirTelaAuth('login', 'Conta criada! Confira seu e-mail para confirmar o cadastro e depois entre.', 'success');
+      }
+    } catch (erro) {
+      definirFeedbackAuth(erro.message || 'Não foi possível criar a conta.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Criar conta';
+    }
+  });
+
+  document.getElementById('form-auth-recuperar')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-auth-recuperar');
+    const email = document.getElementById('rec-email').value.trim();
+    if (!email) {
+      definirFeedbackAuth('Informe o e-mail da conta.', 'error');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Enviando...';
+    try {
+      await nexoAuth.solicitarRecuperacaoSenha(email);
+      definirFeedbackAuth('Se o e-mail existir, enviamos um link de recuperação.', 'success');
+    } catch (erro) {
+      definirFeedbackAuth(erro.message || 'Falha ao enviar recuperação.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Enviar link de recuperação';
+    }
+  });
+
+  document.getElementById('form-auth-nova-senha')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-auth-nova-senha');
+    const novaSenha = document.getElementById('nova-senha').value;
+    if (novaSenha.length < 6) {
+      definirFeedbackAuth('A nova senha deve ter no mínimo 6 caracteres.', 'error');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+    try {
+      await nexoAuth.atualizarSenha(novaSenha);
+      e.target.reset();
+      exibirWorkspaceAutenticado();
+      mostrarToast('Senha atualizada com sucesso!', 'success');
+    } catch (erro) {
+      definirFeedbackAuth(erro.message || 'Não foi possível atualizar a senha.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Salvar nova senha';
+    }
+  });
+
+  document.getElementById('btn-logout')?.addEventListener('click', async () => {
+    try {
+      await nexoAuth.sair();
+      usuarioAtual = null;
+      limparCachePdfsSessao();
+      estado = criarEstadoVazio();
+      fecharTodosModais();
+      exibirTelaAuth('login', 'Você saiu da sua conta.', 'success');
+    } catch (erro) {
+      mostrarToast(`Erro ao sair: ${erro.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-recarregar-workspace')?.addEventListener('click', async () => {
+    if (!usuarioAtual) return;
+    try {
+      await sincronizarWorkspaceSupabase(usuarioAtual);
+      mostrarToast('Dados sincronizados com o servidor.', 'success');
+    } catch (erro) {
+      mostrarToast(`Erro ao sincronizar: ${erro.message}`, 'error');
+    }
+  });
+}
 
 /* Filtros ativos nas seções de listagem */
 const filtros = {
@@ -87,7 +303,7 @@ function criarEstadoInicialWizard() {
     pdfModificadoBlob: null,
     pdfModificadoSalvo: false,
     idRascunhoPdf: `rascunho-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    provedor: estado.preferencias.provedorPadrao || 'clicksign',
+    provedor: estado.preferencias.provedorPadrao || 'nexo_propria',
     canaisEnvio: ['whatsapp', 'email']
   };
 }
@@ -224,6 +440,15 @@ async function obterOuGerarUrlPdf(contrato, tipo = 'original') {
     return { ...existente, ehDemo: false };
   }
 
+  // Se o documento estiver no Storage privado do Supabase, baixa com a sessão atual
+  const docMeta = contrato.documento?.[tipo];
+  if (usuarioAtual && docMeta?.storagePath) {
+    const blob = await nexoStorage.baixarArquivo(docMeta.storagePath);
+    const nome = docMeta.nome || `${contrato.codigo}_${tipo}.pdf`;
+    const url = salvarPdfEmMemoria(chave, blob, nome);
+    return { blob, url, nome, ehDemo: false };
+  }
+
   const precisaBuscarPersistido = tipo === 'modified'
     || (tipo === 'original' && contrato.documento?.original?.origem === 'upload');
   const persistido = precisaBuscarPersistido ? await obterPdfPersistente(chave) : null;
@@ -326,7 +551,7 @@ function renderizarCabecalhoEPerfil() {
   }).format(new Date());
   const dataEl = document.getElementById('data-atual');
   if (dataEl) {
-    dataEl.textContent = `${dataFmt.charAt(0).toUpperCase() + dataFmt.slice(1)} • Ambiente local simulado`;
+    dataEl.textContent = `${dataFmt.charAt(0).toUpperCase() + dataFmt.slice(1)} • ${usuarioAtual ? 'Supabase conectado' : 'Ambiente local simulado'}`;
   }
 
   const sidebarNome = document.getElementById('sidebar-user-name');
@@ -346,7 +571,7 @@ function renderizarCabecalhoEPerfil() {
   });
 
   const selectProv = document.getElementById('select-provedor-padrao');
-  if (selectProv) selectProv.value = estado.preferencias.provedorPadrao || 'clicksign';
+  if (selectProv) selectProv.value = estado.preferencias.provedorPadrao || 'nexo_propria';
 }
 
 function aplicarPreferencias() {
@@ -732,7 +957,7 @@ function renderizarBiblioteca() {
     const acoes = filtros.bibliotecaCategoria === 'evidencias'
       ? `<button type="button" class="btn btn--secondary btn--sm" data-view-evidence="${ctr.id}">Ver JSON</button>
          <button type="button" class="btn btn--ghost btn--sm" data-download-evidence="${ctr.id}">Baixar</button>`
-      : `<button type="button" class="btn btn--ghost btn--sm" ${ctr.status === 'aguardando_admin' && !ctr.signatarios?.admin?.assinadoEm && ctr.documento?.original?.origem === 'upload' ? `data-open-editor="${ctr.id}"` : `data-view-contract="${ctr.id}"`}>Abrir documento</button>
+      : `<button type="button" class="btn btn--ghost btn--sm" ${(ctr.status === 'rascunho' || ctr.status === 'aguardando_admin') && !ctr.signatarios?.admin?.assinadoEm && ctr.documento?.original?.origem === 'upload' ? `data-open-editor="${ctr.id}"` : `data-view-contract="${ctr.id}"`}>Abrir documento</button>
          <button type="button" class="btn btn--secondary btn--sm" data-download-pdf="${ctr.id}" data-pdf-type="${filtros.bibliotecaCategoria}">Baixar PDF</button>`;
 
     return `
@@ -1469,10 +1694,7 @@ function validarEtapaAtualWizard() {
 async function salvarPreparacaoContratoExistente() {
   const contrato = estado.contratos.find((item) => item.id === wizard.contratoEditandoId);
   if (!contrato) throw new Error('O contrato que estava sendo editado não foi encontrado.');
-  const contratoAnterior = JSON.parse(JSON.stringify(contrato));
-  const pdfAnterior = contrato.documento?.modified
-    ? await obterPdfPersistente(`${contrato.id}:modified`)
-    : null;
+
   wizard.titulo = document.getElementById('editor-info-titulo').value.trim() || wizard.titulo;
 
   wizard.textosPdf.forEach((item) => {
@@ -1491,10 +1713,49 @@ async function salvarPreparacaoContratoExistente() {
     });
   }
 
+  const nomeModificado = wizard.nomeArquivo.replace(/\.pdf$/i, '') + '_modificado.pdf';
+
+  // Fluxo real: Supabase Storage + PostgreSQL
+  if (usuarioAtual && contrato.ownerId) {
+    if (!wizard.pdfModificadoBlob) {
+      wizard.pdfModificadoBlob = await gerarPdfModificadoBlob(wizard.arquivoBlob, wizard.textosPdf, {
+        ...wizard.camposContrato,
+        titulo: wizard.titulo,
+        codigo: contrato.codigo
+      });
+    }
+    await nexoDb.salvarPreparacao({
+      ownerId: usuarioAtual.id,
+      contrato,
+      modifiedBlob: wizard.pdfModificadoBlob,
+      nomeModificado,
+      posicoes: wizard.posicoes,
+      textos: wizard.textosPdf
+    });
+    if (wizard.titulo !== contrato.titulo || (wizard.camposContrato.outrasInformacoes || '') !== (contrato.observacoes || '')) {
+      await nexoDb.atualizarContrato(contrato.id, {
+        titulo: wizard.titulo,
+        observacoes: wizard.camposContrato.outrasInformacoes || contrato.observacoes || ''
+      });
+    }
+    salvarPdfEmMemoria(`${contrato.id}:modified`, wizard.pdfModificadoBlob, nomeModificado);
+    await sincronizarWorkspaceSupabase(usuarioAtual);
+    document.getElementById('editor-documento-titulo').textContent = wizard.titulo;
+    document.getElementById('editor-save-status').textContent =
+      `Salvo no Supabase Storage em ${formatarDataHora(new Date().toISOString())}. O PDF original continua preservado.`;
+    mostrarToast(`Documento ${contrato.codigo} salvo na nuvem.`, 'success');
+    return;
+  }
+
+  // Fallback local (sem sessão Supabase)
+  const contratoAnterior = JSON.parse(JSON.stringify(contrato));
+  const pdfAnterior = contrato.documento?.modified
+    ? await obterPdfPersistente(`${contrato.id}:modified`)
+    : null;
+
   contrato.titulo = wizard.titulo;
   contrato.camposContrato = { ...wizard.camposContrato };
   contrato.observacoes = wizard.camposContrato.outrasInformacoes || contrato.observacoes || '';
-  const nomeModificado = wizard.nomeArquivo.replace(/\.pdf$/i, '') + '_modificado.pdf';
   if (wizard.pdfModificadoBlob) {
     await salvarPdfPersistente(`${contrato.id}:modified`, wizard.pdfModificadoBlob, nomeModificado);
     salvarPdfEmMemoria(`${contrato.id}:modified`, wizard.pdfModificadoBlob, nomeModificado);
@@ -1534,6 +1795,47 @@ async function concluirWizardNovoContrato() {
     return;
   }
 
+  const provedorId = document.getElementById('wizard-provedor').value || 'nexo_propria';
+  const canais = [];
+  if (document.getElementById('wizard-canal-whatsapp').checked) canais.push('whatsapp');
+  if (document.getElementById('wizard-canal-email').checked) canais.push('email');
+
+  // Fluxo real: Supabase (cliente + código sequencial + Storage privado + signatários)
+  if (usuarioAtual) {
+    let cliente;
+    if (wizard.modoCliente === 'novo') {
+      cliente = await nexoDb.criarCliente(usuarioAtual.id, wizard.novoCliente);
+    } else {
+      cliente = obterClientePorId(wizard.clienteId);
+    }
+    if (!cliente) throw new Error('O cliente selecionado não está mais disponível.');
+
+    const codigo = await nexoDb.proximoCodigoContrato();
+    const idContrato = await nexoDb.criarContratoCompleto({
+      ownerId: usuarioAtual.id,
+      codigo,
+      titulo: wizard.titulo,
+      cliente,
+      adminPerfil: estado.perfil,
+      provedor: provedorId,
+      observacoes: wizard.observacoes,
+      canais,
+      arquivoBlob: wizard.arquivoBlob,
+      nomeArquivo: wizard.nomeArquivo,
+      tamanhoBytes: wizard.tamanhoBytes,
+      paginas: wizard.paginas,
+      sha256: wizard.sha256
+    });
+
+    salvarPdfEmMemoria(`${idContrato}:original`, wizard.arquivoBlob, wizard.nomeArquivo);
+    await sincronizarWorkspaceSupabase(usuarioAtual);
+    fecharModal('modal-novo-contrato');
+    mostrarToast(`Contrato ${codigo} salvo no Supabase como rascunho.`, 'success');
+    await abrirEditorDocumento(idContrato);
+    return;
+  }
+
+  // Fallback local (sem sessão Supabase)
   let cliente;
   if (wizard.modoCliente === 'novo') {
     cliente = {
@@ -1545,11 +1847,6 @@ async function concluirWizardNovoContrato() {
     cliente = obterClientePorId(wizard.clienteId);
   }
   if (!cliente) throw new Error('O cliente selecionado não está mais disponível.');
-
-  const provedorId = document.getElementById('wizard-provedor').value || 'clicksign';
-  const canais = [];
-  if (document.getElementById('wizard-canal-whatsapp').checked) canais.push('whatsapp');
-  if (document.getElementById('wizard-canal-email').checked) canais.push('email');
 
   const agora = new Date().toISOString();
   const idContrato = `ctr-${Date.now()}`;
@@ -1656,17 +1953,34 @@ async function concluirWizardNovoContrato() {
 
 async function abrirEditorDocumento(contratoId) {
   const contrato = estado.contratos.find((item) => item.id === contratoId);
-  if (!contrato || contrato.status !== 'aguardando_admin' || contrato.signatarios?.admin?.assinadoEm) {
+  const podeEditarStatus = contrato && (contrato.status === 'rascunho' || contrato.status === 'aguardando_admin');
+  if (!contrato || !podeEditarStatus || contrato.signatarios?.admin?.assinadoEm) {
     mostrarToast('A edição fica disponível antes da primeira assinatura administrativa.', 'info');
     return;
   }
 
   try {
-    const original = obterPdfEmMemoria(`${contratoId}:original`) || await obterPdfPersistente(`${contratoId}:original`);
-    if (!original) throw new Error('O PDF original não foi encontrado no armazenamento local.');
-    const modificacao = contrato.documento?.modified
-      ? obterPdfEmMemoria(`${contratoId}:modified`) || await obterPdfPersistente(`${contratoId}:modified`)
-      : null;
+    let original = obterPdfEmMemoria(`${contratoId}:original`);
+    if (!original && usuarioAtual && contrato.documento?.original?.storagePath) {
+      const blob = await nexoStorage.baixarArquivo(contrato.documento.original.storagePath);
+      const nome = contrato.documento.original.nome || 'documento.pdf';
+      salvarPdfEmMemoria(`${contratoId}:original`, blob, nome);
+      original = { blob, nome };
+    }
+    if (!original) original = await obterPdfPersistente(`${contratoId}:original`);
+    if (!original) throw new Error('O PDF original não foi encontrado no armazenamento.');
+
+    let modificacao = null;
+    if (contrato.documento?.modified) {
+      modificacao = obterPdfEmMemoria(`${contratoId}:modified`);
+      if (!modificacao && usuarioAtual && contrato.documento.modified.storagePath) {
+        const blob = await nexoStorage.baixarArquivo(contrato.documento.modified.storagePath);
+        const nome = contrato.documento.modified.nome || 'modificado.pdf';
+        salvarPdfEmMemoria(`${contratoId}:modified`, blob, nome);
+        modificacao = { blob, nome };
+      }
+      if (!modificacao) modificacao = await obterPdfPersistente(`${contratoId}:modified`);
+    }
 
     if (wizard.arquivoUrl) URL.revokeObjectURL(wizard.arquivoUrl);
     wizard = criarEstadoInicialWizard();
@@ -1720,7 +2034,7 @@ function abrirDetalhesContrato(contratoId, aba = 'resumo') {
 
   detalheAtual = { contratoId, aba, paginaPdf: 1, documentoPdfJs: null, tipoDocumentoPdf: '' };
   document.getElementById('detalhe-codigo').textContent =
-    `${ctr.codigo} • Provedor previsto: ${(PROVEDORES_DISPONIVEIS[ctr.provedor]?.nome || 'Clicksign')}`;
+    `${ctr.codigo} • Modalidade: ${(PROVEDORES_DISPONIVEIS[ctr.modalidade || ctr.provedor]?.nome || 'Assinatura Própria NEXO')}`;
   document.getElementById('detalhe-titulo').textContent = ctr.titulo;
 
   document.querySelectorAll('#detalhe-tabs .modal-tab').forEach((btn) => {
@@ -1815,7 +2129,7 @@ async function renderizarConteudoDetalhes(ctr) {
     const orig = ctr.documento?.original;
     const fin = ctr.documento?.final;
     const ev = ctr.documento?.evidencias;
-    const podeEditar = ctr.status === 'aguardando_admin'
+    const podeEditar = (ctr.status === 'rascunho' || ctr.status === 'aguardando_admin')
       && !ctr.signatarios?.admin?.assinadoEm
       && ctr.documento?.original?.origem === 'upload';
 
@@ -1897,17 +2211,25 @@ async function renderizarConteudoDetalhes(ctr) {
   const admCfg = STATUS_SIGNATARIO_CONFIG[ctr.signatarios?.admin?.status] || { label: 'Pendente', badgeClass: 'badge--neutral' };
   const cliCfg = STATUS_SIGNATARIO_CONFIG[ctr.signatarios?.cliente?.status] || { label: 'Pendente', badgeClass: 'badge--neutral' };
 
-  const podeCancelar = ctr.status === 'aguardando_admin' || ctr.status === 'aguardando_cliente';
-  const podeEditarPreparacao = ctr.status === 'aguardando_admin'
+  const podeCancelar = ctr.status === 'rascunho' || ctr.status === 'aguardando_admin' || ctr.status === 'aguardando_cliente';
+  const podeEditarPreparacao = (ctr.status === 'rascunho' || ctr.status === 'aguardando_admin')
     && !ctr.signatarios?.admin?.assinadoEm
     && ctr.documento?.original?.origem === 'upload';
-  const acaoAvanco = ctr.status === 'aguardando_admin'
-    ? `<button type="button" class="btn btn--primary btn--sm" data-sim-admin-sign="${ctr.id}">Registrar minha assinatura (sim.)</button>`
-    : ctr.status === 'aguardando_cliente'
-      ? `<button type="button" class="btn btn--secondary btn--sm" data-open-send="${ctr.id}">Reenviar link</button>
-         <button type="button" class="btn btn--primary btn--sm" data-sim-client-sign="${ctr.id}">Simular assinatura cliente</button>
-         <button type="button" class="btn btn--ghost btn--sm" data-sim-refuse="${ctr.id}">Simular recusa</button>`
-      : '';
+  const acaoAvanco = usuarioAtual
+    ? [
+        (ctr.status === 'rascunho' || ctr.status === 'aguardando_assinatura' || ctr.status === 'parcialmente_assinado')
+          ? `<button type="button" class="btn btn--primary btn--sm" data-send-nexo="${ctr.id}">${ctr.status === 'rascunho' ? 'Enviar para assinatura' : 'Gerar novo link / Reenviar'}</button>`
+          : '',
+        `<button type="button" class="btn btn--secondary btn--sm" data-import-external-pdf="${ctr.id}">Importar PDF GOV.BR / ICP-Brasil</button>`,
+        `<button type="button" class="btn btn--secondary btn--sm" data-generate-evidence-pdf="${ctr.id}">Relatório de evidências (PDF)</button>`
+      ].filter(Boolean).join('')
+    : ctr.status === 'aguardando_admin'
+      ? `<button type="button" class="btn btn--primary btn--sm" data-sim-admin-sign="${ctr.id}">Registrar minha assinatura (sim.)</button>`
+      : ctr.status === 'aguardando_cliente'
+        ? `<button type="button" class="btn btn--secondary btn--sm" data-open-send="${ctr.id}">Reenviar link</button>
+           <button type="button" class="btn btn--primary btn--sm" data-sim-client-sign="${ctr.id}">Simular assinatura cliente</button>
+           <button type="button" class="btn btn--ghost btn--sm" data-sim-refuse="${ctr.id}">Simular recusa</button>`
+        : '';
 
   container.innerHTML = `
     <div class="detail-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
@@ -2135,7 +2457,7 @@ function abrirModalEvidencias(contratoId) {
   document.getElementById('evidencias-conteudo').innerHTML = `
     <div class="notice-bar" style="margin-bottom:14px;">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
-      <p>Estrutura ilustrativa do relatório de auditoria que será entregue pelo provedor especializado (<strong>Clicksign</strong>) após integração com backend.</p>
+      <p>Evidências e trilha de auditoria registradas pelo próprio <strong>NEXO</strong> (SHA-256 no backend, histórico append-only). Use o botão <strong>Relatório de evidências (PDF)</strong> para gerar o arquivo oficial.</p>
     </div>
     <pre class="code-preview">${escaparHTML(json)}</pre>
     <footer class="modal__footer" style="margin-top:16px;">
@@ -2622,6 +2944,108 @@ function configurarEventos() {
       return;
     }
 
+    const btnSendNexo = alvo.closest('[data-send-nexo]');
+    if (btnSendNexo) {
+      const id = btnSendNexo.dataset.sendNexo;
+      const ctr = estado.contratos.find((c) => c.id === id);
+      btnSendNexo.disabled = true;
+      const textoOriginal = btnSendNexo.textContent;
+      btnSendNexo.textContent = 'Gerando link...';
+      try {
+        const res = await nexoSigning.criarSolicitacoes(id, ctr?.modalidade || 'nexo_propria', 15);
+        await sincronizarWorkspaceSupabase(usuarioAtual);
+        const atualizado = estado.contratos.find((c) => c.id === id);
+        if (atualizado && !document.getElementById('modal-visualizar-contrato').hidden && detalheAtual.contratoId === id) {
+          renderizarConteudoDetalhes(atualizado);
+        }
+        const linksHtml = (res.links || []).map((l) => `
+          <div class="form-field" style="margin-bottom:10px;">
+            <label>${escaparHTML(l.ordem)}º ${escaparHTML(l.signer_name)} (${escaparHTML(l.signer_email)}) — E-mail: <strong>${escaparHTML(l.email_status)}</strong></label>
+            <div class="copy-link-row">
+              <input type="text" readonly value="${escaparHTML(l.url)}">
+              <button type="button" class="btn btn--secondary btn--sm" data-copy-text="${escaparHTML(l.url)}">Copiar</button>
+            </div>
+          </div>
+        `).join('');
+        const avisoEmail = res.email_configured
+          ? 'E-mail transacional configurado: o primeiro signatário recebeu o convite automaticamente.'
+          : 'RESEND_API_KEY / EMAIL_FROM ainda não configurados nas Edge Functions. Você já pode copiar e compartilhar o link real acima.';
+        document.getElementById('envio-conteudo').innerHTML = `
+          <div class="notice-bar notice-bar--compact" style="margin-bottom:14px;">
+            <p><strong>Versão v${escaparHTML(res.version.version_number)} congelada!</strong> SHA-256 (backend): <code style="word-break:break-all;">${escaparHTML(res.version.sha256)}</code></p>
+          </div>
+          ${linksHtml}
+          <p class="detail-note">${escaparHTML(avisoEmail)}</p>
+          <footer class="modal__footer">
+            <button type="button" class="btn btn--primary" data-close-modal="modal-enviar-link">Fechar</button>
+          </footer>
+        `;
+        abrirModal('modal-enviar-link');
+        mostrarToast('Link real de assinatura gerado!', 'success');
+      } catch (erro) {
+        mostrarToast(erro.message || 'Não foi possível gerar solicitações de assinatura.', 'error');
+      } finally {
+        btnSendNexo.disabled = false;
+        btnSendNexo.textContent = textoOriginal;
+      }
+      return;
+    }
+
+    const btnCopyText = alvo.closest('[data-copy-text]');
+    if (btnCopyText) {
+      navigator.clipboard?.writeText(btnCopyText.dataset.copyText).catch(() => {});
+      mostrarToast('Link copiado para a área de transferência!', 'success');
+      return;
+    }
+
+    const btnGenEvidence = alvo.closest('[data-generate-evidence-pdf]');
+    if (btnGenEvidence) {
+      const id = btnGenEvidence.dataset.generateEvidencePdf;
+      btnGenEvidence.disabled = true;
+      const origTxt = btnGenEvidence.textContent;
+      btnGenEvidence.textContent = 'Gerando PDF...';
+      try {
+        const res = await nexoSigning.gerarRelatorioEvidenciasPdf(id);
+        await sincronizarWorkspaceSupabase(usuarioAtual);
+        if (res.signed_url) window.open(res.signed_url, '_blank', 'noopener,noreferrer');
+        mostrarToast('Relatório de evidências em PDF gerado e salvo!', 'success');
+      } catch (erro) {
+        mostrarToast(erro.message || 'Erro ao gerar relatório de evidências.', 'error');
+      } finally {
+        btnGenEvidence.disabled = false;
+        btnGenEvidence.textContent = origTxt;
+      }
+      return;
+    }
+
+    const btnImportExt = alvo.closest('[data-import-external-pdf]');
+    if (btnImportExt) {
+      const id = btnImportExt.dataset.importExternalPdf;
+      const ctr = estado.contratos.find((c) => c.id === id);
+      const modality = (ctr?.modalidade === 'icp_brasil' || ctr?.modalidade === 'govbr_externo')
+        ? ctr.modalidade
+        : (window.confirm('Clique OK para GOV.BR externo ou Cancelar para ICP-Brasil (PAdES).') ? 'govbr_externo' : 'icp_brasil');
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/pdf,.pdf';
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const res = await nexoSigning.importarPdfExterno(usuarioAtual.id, id, file, modality);
+          await sincronizarWorkspaceSupabase(usuarioAtual);
+          mostrarToast(`PDF ${modality === 'govbr_externo' ? 'GOV.BR' : 'ICP-Brasil'} preservado! SHA-256 registrado. Valide em validar.iti.gov.br.`, 'success');
+          if (res?.validation?.notes) {
+            window.alert(`${res.validation.notes}\n\nSHA-256: ${res.sha256}`);
+          }
+        } catch (erro) {
+          mostrarToast(erro.message || 'Falha ao importar PDF externo.', 'error');
+        }
+      };
+      input.click();
+      return;
+    }
+
     if (alvo.closest('#btn-confirmar-envio-simulado') && envioAtual.contratoId) {
       const ctr = estado.contratos.find((c) => c.id === envioAtual.contratoId);
       if (ctr) {
@@ -2663,6 +3087,18 @@ function configurarEventos() {
     if (btnArch) {
       const ctr = estado.contratos.find((c) => c.id === btnArch.dataset.archiveContract);
       if (ctr) {
+        if (usuarioAtual && ctr.ownerId) {
+          try {
+            await nexoDb.atualizarContrato(ctr.id, { arquivado: true });
+            await nexoDb.registrarEvento(usuarioAtual.id, ctr.id, 'arquivo', 'Contrato movido para o Arquivo.');
+            await sincronizarWorkspaceSupabase(usuarioAtual);
+            fecharModal('modal-visualizar-contrato');
+            mostrarToast(`Contrato ${ctr.codigo} arquivado.`, 'success');
+          } catch (erro) {
+            mostrarToast(`Erro ao arquivar: ${erro.message}`, 'error');
+          }
+          return;
+        }
         ctr.arquivado = true;
         registrarEvento(ctr, 'arquivo', 'Contrato movido para o Arquivo.');
         salvarEstado(estado);
@@ -2677,6 +3113,18 @@ function configurarEventos() {
     if (btnRest) {
       const ctr = estado.contratos.find((c) => c.id === btnRest.dataset.restoreContract);
       if (ctr) {
+        if (usuarioAtual && ctr.ownerId) {
+          try {
+            await nexoDb.atualizarContrato(ctr.id, { arquivado: false });
+            await nexoDb.registrarEvento(usuarioAtual.id, ctr.id, 'arquivo', 'Contrato restaurado para a lista ativa.');
+            await sincronizarWorkspaceSupabase(usuarioAtual);
+            fecharModal('modal-visualizar-contrato');
+            mostrarToast(`Contrato ${ctr.codigo} restaurado.`, 'success');
+          } catch (erro) {
+            mostrarToast(`Erro ao restaurar: ${erro.message}`, 'error');
+          }
+          return;
+        }
         ctr.arquivado = false;
         registrarEvento(ctr, 'arquivo', 'Contrato restaurado para a lista ativa.');
         salvarEstado(estado);
@@ -2692,6 +3140,20 @@ function configurarEventos() {
       const id = btnDel.dataset.deleteContract;
       const ctr = estado.contratos.find((c) => c.id === id);
       if (ctr && window.confirm(`Excluir "${ctr.titulo}" (${ctr.codigo})?`)) {
+        if (usuarioAtual && ctr.ownerId) {
+          try {
+            await nexoDb.excluirContrato(ctr);
+            removerPdfEmMemoria(`${id}:original`);
+            removerPdfEmMemoria(`${id}:modified`);
+            removerPdfEmMemoria(`${id}:final`);
+            await sincronizarWorkspaceSupabase(usuarioAtual);
+            fecharModal('modal-visualizar-contrato');
+            mostrarToast(`Contrato ${ctr.codigo} excluído.`, 'info');
+          } catch (erro) {
+            mostrarToast(`Erro ao excluir: ${erro.message}`, 'error');
+          }
+          return;
+        }
         try {
           await Promise.all(['original', 'modified', 'final'].map((tipo) => removerPdfPersistente(`${id}:${tipo}`)));
         } catch (erro) {
@@ -2761,7 +3223,7 @@ function configurarEventos() {
   });
 
   // Formulário de Novo Cliente
-  document.getElementById('form-novo-cliente')?.addEventListener('submit', (e) => {
+  document.getElementById('form-novo-cliente')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nome = document.getElementById('cliente-nome').value.trim();
     const empresa = document.getElementById('cliente-empresa').value.trim();
@@ -2775,6 +3237,28 @@ function configurarEventos() {
     document.getElementById('erro-cliente-email').textContent = email && email.includes('@') ? '' : (ok = false, 'Informe um e-mail válido.');
     document.getElementById('erro-cliente-whatsapp').textContent = whatsapp ? '' : (ok = false, 'Informe o WhatsApp.');
     if (!ok) return;
+
+    if (usuarioAtual) {
+      try {
+        const novo = await nexoDb.criarCliente(usuarioAtual.id, {
+          nome,
+          empresa,
+          email,
+          whatsapp,
+          cpfCnpj,
+          cargo: cargo || 'Signatário',
+          segmento: cargo || 'Cliente'
+        });
+        estado.clientes.unshift(novo);
+        renderizarTudo();
+        e.target.reset();
+        fecharModal('modal-novo-cliente');
+        mostrarToast(`Cliente "${empresa || nome}" cadastrado no Supabase.`, 'success');
+      } catch (erro) {
+        mostrarToast(`Erro ao cadastrar cliente: ${erro.message}`, 'error');
+      }
+      return;
+    }
 
     estado.clientes.unshift({
       id: `cli-${Date.now()}`,
@@ -2794,7 +3278,7 @@ function configurarEventos() {
   });
 
   // Formulário de Perfil do Administrador
-  document.getElementById('form-perfil')?.addEventListener('submit', (e) => {
+  document.getElementById('form-perfil')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const nome = document.getElementById('config-nome').value.trim();
     if (!nome) { mostrarToast('Informe o nome do administrador.', 'info'); return; }
@@ -2802,21 +3286,48 @@ function configurarEventos() {
     estado.perfil.email = document.getElementById('config-email').value.trim();
     estado.perfil.whatsapp = document.getElementById('config-whatsapp').value.trim();
     estado.perfil.documento = document.getElementById('config-documento').value.trim();
+    if (usuarioAtual) {
+      try {
+        await nexoDb.salvarPerfil(usuarioAtual.id, estado.perfil, estado.preferencias);
+        renderizarCabecalhoEPerfil();
+        mostrarToast('Dados do administrador salvos no Supabase.', 'success');
+      } catch (erro) {
+        mostrarToast(`Erro ao salvar perfil: ${erro.message}`, 'error');
+      }
+      return;
+    }
     salvarEstado(estado);
     renderizarCabecalhoEPerfil();
     mostrarToast('Dados do administrador atualizados localmente.', 'success');
   });
 
-  document.getElementById('select-provedor-padrao')?.addEventListener('change', (e) => {
+  document.getElementById('select-provedor-padrao')?.addEventListener('change', async (e) => {
     estado.preferencias.provedorPadrao = e.target.value;
-    salvarEstado(estado);
+    if (usuarioAtual) {
+      try {
+        await nexoDb.salvarPerfil(usuarioAtual.id, estado.perfil, estado.preferencias);
+      } catch (erro) {
+        mostrarToast(`Erro ao salvar preferência: ${erro.message}`, 'error');
+        return;
+      }
+    } else {
+      salvarEstado(estado);
+    }
     mostrarToast(`Provedor padrão definido: ${PROVEDORES_DISPONIVEIS[e.target.value]?.nome}.`, 'info');
   });
 
-  document.getElementById('toggle-tabela-compacta')?.addEventListener('change', (e) => {
+  document.getElementById('toggle-tabela-compacta')?.addEventListener('change', async (e) => {
     estado.preferencias.tabelaCompacta = e.target.checked;
-    salvarEstado(estado);
     aplicarPreferencias();
+    if (usuarioAtual) {
+      try {
+        await nexoDb.salvarPerfil(usuarioAtual.id, estado.perfil, estado.preferencias);
+      } catch (erro) {
+        mostrarToast(`Erro ao salvar preferência: ${erro.message}`, 'error');
+      }
+    } else {
+      salvarEstado(estado);
+    }
   });
 
   document.getElementById('btn-restaurar-dados')?.addEventListener('click', () => {
@@ -2847,8 +3358,52 @@ function configurarEventos() {
 }
 
 /* Inicialização */
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  configurarEventosAuth();
   configurarEventos();
   inicializarNavegacao();
-  renderizarTudo();
+
+  if (!modoSupabaseAtivo()) {
+    exibirWorkspaceAutenticado();
+    renderizarTudo();
+    mostrarToast('SDK do Supabase não carregado. Operando em modo local.', 'info');
+    return;
+  }
+
+  try {
+    nexoAuth.aoMudarEstado(async (event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        exibirTelaAuth('nova-senha');
+        return;
+      }
+      if (session?.user) {
+        const trocouUsuario = usuarioAtual?.id !== session.user.id;
+        usuarioAtual = session.user;
+        exibirWorkspaceAutenticado();
+        if (trocouUsuario || !estado.contratos.length && !estado.clientes.length) {
+          try {
+            await sincronizarWorkspaceSupabase(session.user);
+          } catch (erro) {
+            mostrarToast(`Erro ao carregar workspace: ${erro.message}`, 'error');
+          }
+        }
+      } else {
+        usuarioAtual = null;
+        limparCachePdfsSessao();
+        estado = criarEstadoVazio();
+        exibirTelaAuth('login');
+      }
+    });
+
+    const session = await nexoAuth.obterSessao();
+    if (session?.user) {
+      usuarioAtual = session.user;
+      exibirWorkspaceAutenticado();
+      await sincronizarWorkspaceSupabase(session.user);
+    } else {
+      exibirTelaAuth('login');
+    }
+  } catch (erro) {
+    exibirTelaAuth('login', `Não foi possível conectar ao Supabase: ${erro.message}`, 'error');
+  }
 });

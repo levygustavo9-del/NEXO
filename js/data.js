@@ -18,6 +18,16 @@ const STORAGE_KEY = 'nexo_estado_v2';
   Mantemos as labels e classes CSS em um único objeto central.
 */
 const STATUS_CONFIG = {
+  rascunho: {
+    label: 'Rascunho',
+    shortLabel: 'Rascunho',
+    badgeClass: 'badge--neutral'
+  },
+  aguardando_assinatura: {
+    label: 'Aguardando assinatura',
+    shortLabel: 'Aguardando',
+    badgeClass: 'badge--aguardando'
+  },
   aguardando_admin: {
     label: 'Aguardando minha assinatura',
     shortLabel: 'Minha assinatura',
@@ -27,6 +37,21 @@ const STATUS_CONFIG = {
     label: 'Aguardando cliente',
     shortLabel: 'Aguardando cliente',
     badgeClass: 'badge--aguardando'
+  },
+  visualizado: {
+    label: 'Visualizado',
+    shortLabel: 'Visualizado',
+    badgeClass: 'badge--aguardando'
+  },
+  parcialmente_assinado: {
+    label: 'Parcialmente assinado',
+    shortLabel: 'Parcial',
+    badgeClass: 'badge--admin'
+  },
+  aguardando_validacao: {
+    label: 'Aguardando validação',
+    shortLabel: 'Validar',
+    badgeClass: 'badge--admin'
   },
   concluido: {
     label: 'Concluído',
@@ -38,6 +63,11 @@ const STATUS_CONFIG = {
     shortLabel: 'Recusado',
     badgeClass: 'badge--recusado'
   },
+  expirado: {
+    label: 'Expirado',
+    shortLabel: 'Expirado',
+    badgeClass: 'badge--neutral'
+  },
   cancelado: {
     label: 'Cancelado',
     shortLabel: 'Cancelado',
@@ -45,15 +75,42 @@ const STATUS_CONFIG = {
   }
 };
 
-/* Status individual de cada signatário (Administrador ou Cliente) */
+/* Status individual de cada signatário */
 const STATUS_SIGNATARIO_CONFIG = {
   pendente: { label: 'Pendente', badgeClass: 'badge--admin' },
-  aguardando_ordem: { label: 'Aguardando 1ª assinatura', badgeClass: 'badge--neutral' },
+  enviado: { label: 'Link enviado', badgeClass: 'badge--aguardando' },
+  visualizado: { label: 'Visualizado', badgeClass: 'badge--aguardando' },
+  email_verificado: { label: 'E-mail verificado', badgeClass: 'badge--admin' },
+  aguardando_ordem: { label: 'Aguardando ordem', badgeClass: 'badge--neutral' },
   aguardando_cliente: { label: 'Link pronto / pendente', badgeClass: 'badge--aguardando' },
-  assinado: { label: 'Assinado (sim.)', badgeClass: 'badge--finalizado' },
-  recusado: { label: 'Recusado (sim.)', badgeClass: 'badge--recusado' },
+  assinado: { label: 'Assinado', badgeClass: 'badge--finalizado' },
+  recusado: { label: 'Recusado', badgeClass: 'badge--recusado' },
+  expirado: { label: 'Expirado', badgeClass: 'badge--neutral' },
+  revogado: { label: 'Revogado', badgeClass: 'badge--neutral' },
   cancelado: { label: 'Cancelado', badgeClass: 'badge--neutral' }
 };
+
+/**
+ * criarEstadoVazio()
+ * Retorna um estado limpo para usuários autenticados no Supabase,
+ * evitando misturar dados fictícios locais com o workspace real.
+ */
+function criarEstadoVazio() {
+  return {
+    perfil: {
+      nome: '',
+      email: '',
+      whatsapp: '',
+      documento: ''
+    },
+    preferencias: {
+      provedorPadrao: 'nexo_propria',
+      tabelaCompacta: false
+    },
+    clientes: [],
+    contratos: []
+  };
+}
 
 /**
  * obterDadosIniciais()

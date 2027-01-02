@@ -1,36 +1,26 @@
 /* ==========================================================================
-   NEXO — provider.js
-   Responsabilidade: camada adaptadora (Adapter Pattern) que prepara o NEXO
-   para futura integração com um provedor especializado de assinatura
-   eletrônica — priorizando a avaliação da Clicksign, mas mantendo suporte
-   conceitual para D4Sign ou ZapSign.
-
-   IMPORTANTE:
-   NENHUMA assinatura juridicamente válida, hash oficial, envio real de
-   WhatsApp/e-mail ou geração de PDF assinado acontece neste arquivo.
-   As funções aqui retornam estruturas compatíveis com o que o futuro backend
-   vai devolver, permitindo testar todo o fluxo na interface com segurança.
+   NEXO — provider.js (Modalidades independentes de assinatura)
+   Sem dependência de Clicksign, D4Sign, ZapSign ou plataformas pagas.
    ========================================================================== */
 
-/* Catálogo de provedores suportados pela arquitetura do NEXO */
 const PROVEDORES_DISPONIVEIS = {
-  clicksign: {
-    id: 'clicksign',
-    nome: 'Clicksign',
-    status: 'Recomendado',
-    descricao: 'API madura de envelopes, trilha de auditoria e múltiplos métodos de autenticação.'
+  nexo_propria: {
+    id: 'nexo_propria',
+    nome: 'Assinatura Própria NEXO',
+    status: 'Ativa',
+    descricao: 'Link individual seguro + código OTP por e-mail + consentimento versionado + evidências SHA-256.'
   },
-  d4sign: {
-    id: 'd4sign',
-    nome: 'D4Sign',
-    status: 'Alternativa',
-    descricao: 'Integração via cofres e webhooks com suporte a envio por e-mail e WhatsApp.'
+  govbr_externo: {
+    id: 'govbr_externo',
+    nome: 'Assinatura GOV.BR (externa)',
+    status: 'Fluxo externo',
+    descricao: 'Baixe o PDF congelado, assine no ambiente oficial GOV.BR e reimporte o arquivo para validação.'
   },
-  zapsign: {
-    id: 'zapsign',
-    nome: 'ZapSign',
-    status: 'Alternativa',
-    descricao: 'Fluxo simplificado para links individuais e experiência mobile.'
+  icp_brasil: {
+    id: 'icp_brasil',
+    nome: 'ICP-Brasil (PAdES)',
+    status: 'Importação e validação',
+    descricao: 'Recebe PDF assinado com certificado digital real do signatário e preserva o arquivo íntegro.'
   }
 };
 
